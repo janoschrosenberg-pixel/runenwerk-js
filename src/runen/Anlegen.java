@@ -155,10 +155,16 @@ final class Anlegen {
     }
 
     private void nameFragen(Path ordner, String vorgabe) {
+        nameFragen(ordner, vorgabe, null);
+    }
+
+    /** fragt den Namen, legt die Datei an und oeffnet sie; danach (wenn nicht null) bekommt den neuen Pfad */
+    void nameFragen(Path ordner, String vorgabe, java.util.function.Consumer<Path> danach) {
         ed.popupFrage("Neue Datei in " + ed.relativ(ordner) + "/ - Name (auch unter/ordner/name.ext):", vorgabe, n -> {
             Path p = ziel(ordner, n);
             if (p == null) return;
-            anlegenUndOeffnen(p, vorlage(p), -1);
+            Doc d = anlegenUndOeffnen(p, vorlage(p), -1);
+            if (d != null && danach != null) danach.accept(p);
         });
     }
 

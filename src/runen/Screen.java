@@ -20,7 +20,10 @@ import java.util.Set;
  * {@link #glyph} die Masken selbst in den Puffer (gleiche Zellbreite fuer alle Zeichen).
  */
 final class Screen {
+    /** w: Breite des Malbereichs (ohne Seitenleiste), h: Hoehe */
     int w, h;
+    /** Zeilenlaenge des Puffers und Versatz des Malbereichs (Dateibaum links: alles rueckt nach rechts) */
+    private int stride, ox;
     int[] px = new int[0];
     BufferedImage img;
     /** Zellbreite, Zeilenhoehe, Grundlinie */
@@ -33,8 +36,10 @@ final class Screen {
     private int cx0, cy0, cx1, cy1;
 
     void resize(int w, int h) {
-        if (w == this.w && h == this.h && img != null) return;
+        if (w == stride && h == this.h && img != null) return;
         this.w = Math.max(1, w);
+        this.stride = this.w;
+        this.ox = 0;
         this.h = Math.max(1, h);
         img = new BufferedImage(this.w, this.h, BufferedImage.TYPE_INT_RGB);
         px = ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
@@ -70,18 +75,38 @@ final class Screen {
         return font.getFamily();
     }
 
+    // ---------------------------------------------------------------- Malbereich
+    /** malt ab x = links mit der Breite breite (x = 0 ist dann links), ausserhalb wird abgeschnitten */
+    void bereich(int links, int breite) {
+        ox = Math.max(0, Math.min(stride - 1, links));
+        w = Math.max(1, Math.min(stride - ox, breite));
+        noClip();
+    }
+
+    /** wieder das ganze Fenster */
+    void ganz() {
+        ox = 0;
+        w = stride;
+        noClip();
+    }
+
+    /** Versatz des Malbereichs (Maus) */
+    int versatz() {
+        return ox;
+    }
+
     // ---------------------------------------------------------------- Clip
     void clip(int x, int y, int ww, int hh) {
-        cx0 = Math.max(0, x);
+        cx0 = Math.max(ox, x + ox);
         cy0 = Math.max(0, y);
-        cx1 = Math.min(w, x + ww);
+        cx1 = Math.min(ox + w, x + ww + ox);
         cy1 = Math.min(h, y + hh);
     }
 
     void noClip() {
-        cx0 = 0;
+        cx0 = ox;
         cy0 = 0;
-        cx1 = w;
+        cx1 = ox + w;
         cy1 = h;
     }
 
@@ -91,21 +116,23 @@ final class Screen {
     }
 
     void rect(int x, int y, int ww, int hh, int farbe) {
+        x += ox;
         int x0 = Math.max(cx0, x), y0 = Math.max(cy0, y);
         int x1 = Math.min(cx1, x + ww), y1 = Math.min(cy1, y + hh);
         if (x0 >= x1) return;
         for (int yy = y0; yy < y1; yy++) {
-            int o = yy * w;
+            int o = yy * stride;
             Arrays.fill(px, o + x0, o + x1, farbe);
         }
     }
 
     /** halbdurchsichtig (a 0..255) */
     void blend(int x, int y, int ww, int hh, int farbe, int a) {
+        x += ox;
         int x0 = Math.max(cx0, x), y0 = Math.max(cy0, y);
         int x1 = Math.min(cx1, x + ww), y1 = Math.min(cy1, y + hh);
         for (int yy = y0; yy < y1; yy++) {
-            int o = yy * w;
+            int o = yy * stride;
             for (int xx = x0; xx < x1; xx++) px[o + xx] = mix(px[o + xx], farbe, a);
         }
     }
@@ -119,10 +146,11 @@ final class Screen {
 
     /** Wellenlinie unter Fehlern */
     void wave(int x, int y, int ww, int farbe) {
+        x += ox;
         for (int k = 0; k < ww; k++) {
             int yy = y + ((k / 2) % 2);
             int xx = x + k;
-            if (xx >= cx0 && xx < cx1 && yy >= cy0 && yy < cy1) px[yy * w + xx] = farbe;
+            if (xx >= cx0 && xx < cx1 && yy >= cy0 && yy < cy1) px[yy * stride + xx] = farbe;
         }
     }
 
@@ -166,13 +194,14 @@ final class Screen {
 
     void glyph(int x, int y, int cp, int farbe) {
         if (cp <= 32) return;
+        x += ox;
         if (x >= cx1 || y >= cy1 || x + cw <= cx0 || y + lh <= cy0) return;
         byte[] m = maske(cp);
         int x0 = Math.max(cx0, x), y0 = Math.max(cy0, y);
         int x1 = Math.min(cx1, x + cw), y1 = Math.min(cy1, y + lh);
         for (int yy = y0; yy < y1; yy++) {
             int mo = (yy - y) * cw - x;
-            int o = yy * w;
+            int o = yy * stride;
             for (int xx = x0; xx < x1; xx++) {
                 int a = m[mo + xx] & 255;
                 if (a == 0) continue;
@@ -192,6 +221,7 @@ final class Screen {
     /** Emoji farbig in zellen Zellen ab x (Bild je Zeichen zwischengespeichert, Alpha gemischt) */
     void emoji(int x, int y, int cp, int zellen) {
         int bw = cw * zellen;
+        x += ox;
         if (x >= cx1 || y >= cy1 || x + bw <= cx0 || y + lh <= cy0) return;
         int[] b = emojis.get(cp * 4 + zellen);
         if (b == null) {
@@ -220,7 +250,7 @@ final class Screen {
         int x0 = Math.max(cx0, x), y0 = Math.max(cy0, y);
         int x1 = Math.min(cx1, x + bw), y1 = Math.min(cy1, y + lh);
         for (int yy = y0; yy < y1; yy++) {
-            int bo = (yy - y) * bw - x, o = yy * w;
+            int bo = (yy - y) * bw - x, o = yy * stride;
             for (int xx = x0; xx < x1; xx++) {
                 int c = b[bo + xx], a = c >>> 24;
                 if (a == 0) continue;

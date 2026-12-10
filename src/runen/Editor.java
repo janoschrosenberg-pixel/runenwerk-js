@@ -137,6 +137,8 @@ final class Editor {
     final Formular formular;
     /** Beziehungen der SQL-Tabellen als Grafik */
     final Beziehungen beziehungen;
+    /** Dateibaum links (Strg+N) */
+    final Dateibaum baum;
     Runnable neuMalen = () -> {}, beenden = () -> {}, vollbild = () -> {};
 
     // Einstellungen (config.txt neben der Jar)
@@ -229,6 +231,7 @@ final class Editor {
         vorlagen = new Vorlagen(this);
         formular = new Formular(this);
         beziehungen = new Beziehungen(this);
+        baum = new Dateibaum(this);
         oa = new OpenApi(this);
         unterschied = new Unterschied(this);
         scm = new Scm(this);
@@ -259,6 +262,7 @@ final class Editor {
         vorlagen.befehle(cmds);
         formular.befehle(cmds);
         beziehungen.befehle(cmds);
+        baum.befehle(cmds);
         oa.befehle(cmds);
         unterschied.befehle(cmds);
         scm.befehle(cmds);
@@ -729,6 +733,7 @@ final class Editor {
         } else if (modus.equals("nurlesen")) {
             modus = "normal";
         }
+        if (modus.equals("baum") && !baum.sichtbar) modus = "normal";
         // Beziehungsansicht: eigener Mode mit ihren Tasten
         if (d.er != null && (modus.equals("normal") || modus.equals("nurlesen") || modus.equals("insert"))) modus = "er";
         else if (d.er == null && modus.equals("er")) modus = "normal";
@@ -2743,6 +2748,15 @@ final class Editor {
             neuMalen.run();
             return;
         }
+        int baumB = baum.breite(scr.w);
+        if (baumB > 0 && x < baumB && y > oben() - 6 && y < scr.h - unten()) {
+            baum.maus(x, y, klick, rad);
+            nachBefehl();
+            neuMalen.run();
+            return;
+        }
+        x -= baumB;
+        if (klick && modus.equals("baum")) modus = "normal";
         Doc d = d();
         if (rad != 0) {
             // Rad/Trackpad: die Ansicht rollt, der Cursor bleibt im Bild (wie Strg+E/Y), sonst zoege malen() zurueck
@@ -2885,6 +2899,14 @@ final class Editor {
         }
         scr.noClip();
         scr.text(rx, ty, rechts, E_MATT);
+        // ------------------------------------------------ Dateibaum links, Text rueckt nach rechts
+        baum.folgen();
+        int baumB = baum.breite(W);
+        if (baumB > 0) {
+            baum.malen(scr, bh + 2, H - unten() - 2);
+            scr.bereich(baumB, W - baumB);
+            W = scr.w;
+        }
         // ------------------------------------------------ Text
         int oben = oben();
         int n = textZeilen();
@@ -3078,6 +3100,8 @@ final class Editor {
         else if (wz.tabelleOffen()) wz.ergebnisMalen(panelY);
         if (vorschlagOffen) vorschlaegeMalen(tx + (cs - d.links) * cw, oben + (cz - d.oben + 1) * lh);
         if (info != null) infoMalen(tx + (cs - d.links) * cw, oben + (cz - d.oben) * lh);
+        scr.ganz();
+        W = scr.w;
         if (fm.offen) fm.malen(scr, bh + 2, H - unten());
         if (popupOffen) popupMalen();
         if (wz.auswahlOffen) wz.auswahlMalen();
@@ -3106,7 +3130,7 @@ final class Editor {
             return;
         }
         // Ansichten mit eigenen Tasten: statt Pfad und Position alle Tasten mit ihrer Funktion
-        String[][] tasten = prAnsicht.sichtbar() ? prAnsicht.tastenJetzt() : modus.equals("pullrequests") ? Scm.TASTEN : d.er != null && modus.equals("er") ? Beziehungen.TASTEN : wz.dbg.tastenJetzt();
+        String[][] tasten = prAnsicht.sichtbar() ? prAnsicht.tastenJetzt() : modus.equals("pullrequests") ? Scm.TASTEN : modus.equals("baum") ? Dateibaum.TASTEN : d.er != null && modus.equals("er") ? Beziehungen.TASTEN : wz.dbg.tastenJetzt();
         if (tasten != null) {
             tastenMalen(tasten, mw + cw, sy, my);
             return;
@@ -3283,6 +3307,7 @@ final class Editor {
             case "emoji" -> "EMOJI";
             case "formular" -> "FORMULAR";
             case "er" -> "BEZIEHUNGEN";
+            case "baum" -> "DATEIBAUM";
             default -> modus;
         };
     }

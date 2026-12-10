@@ -402,7 +402,7 @@ final class Jira {
             return;
         }
         Doc d = puffer("Jira: Sprint", "sprint");
-        int breite = Math.max(60, ed.scr.w / Math.max(1, ed.scr.cw) - ed.rand(d) - 2);
+        int breite = Math.max(60, (ed.scr.w - ed.baum.breite(ed.scr.w)) / Math.max(1, ed.scr.cw) - ed.rand(d) - 2);
         Raster r = new Raster();
         laden(d, "Jira: Sprint wird geladen ...", () -> {
             String t = boardText(breite, r);

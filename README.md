@@ -503,7 +503,7 @@ Normalmodus sehen will: `statuszeile.kategorien = on` in `config.txt`.
 | `s` SQL | `s` Statement, `f` ganze Datei, `q` neue SQL-Datei, `k` Konto, `o`/`O` Ergebnis/zu, `c`/`r`/`x` Commit/Rollback/Abbrechen, `m` Metadaten neu |
 | `a` Anwendung | `a` starten, `d` mit Debugger, `p` Profil, `b` bauen und starten, `x` stoppen, `g` OpenAPI generieren |
 | `d` Debug | `d` starten, `a` anhängen, `b`/`B` Haltepunkt/alle weg, `c` weiter, `n`/`i`/`o` Schritte, `x` stoppen, `p` Panel, `s` Debug-Tasten |
-| `o` Öffnen | `t` Terminal, `y` OpenAPI-Ansicht |
+| `o` Öffnen | `t` Terminal, `y` OpenAPI-Ansicht, `b` Dateibaum |
 | `n` Neu | `n` Datei hier, `o` Datei in Ordner, `j` Java-Typ, `r` React-Komponente, `u` Komponente aus JSX (siehe „Dateien anlegen“) |
 | `j` Jira | `m` meine Tickets, `s` Sprint-Board, `o` Ticket öffnen, `r` neu laden, `b` im Browser, `t` Tagebuch heute, `T` Tagebuch: Tag wählen (siehe „Jira“) |
 | `p` Personen | `a` SCM-Benutzer zuordnen, `e` Person bearbeiten, `o` personen.tsv, `t` Template einfügen, `T` Template bearbeiten (siehe „Personen und Templates“) |
@@ -513,6 +513,31 @@ Normalmodus sehen will: `statuszeile.kategorien = on` in `config.txt`.
 Frühere Kürzel ohne Kategorie sind umgezogen: `Leertaste f` → `c f`, `r` → `c r`, `i` → `c i`, `h` → `c h`, `e` → `c e`,
 `c` → `c c`, `m` → `c m`, `b` → `g b b`, `t` → `o t`, `y` → `o y`, `q` → `s q`, `o`/`O` → `s o`/`s O`. Stehen die alten
 Zeilen noch in der eigenen `keymap.config` (sie begann als Kopie der Vorgabe), werden sie übergangen.
+
+## Dateibaum: `Strg+N`
+
+`Strg+N` (oder `Leertaste o b`) blendet links einen Dateibaum ein und wieder aus. Beim Einblenden ist die Datei des
+aktiven Tabs gewählt und alle Ordner bis zu ihr sind aufgeklappt; solange der Baum sichtbar ist, folgt er dem
+Tab-Wechsel. Wurzel ist der Arbeitsordner, liegt die Datei woanders, das Git-Repo der Datei (sonst ihr Ordner).
+Ordner stehen vor Dateien, `.git` fehlt. Die Breite steht in `config.txt` (`baum.breite = 32` Zeichen, höchstens die
+halbe Fensterbreite).
+
+| Taste (im Baum) | |
+|---|---|
+| j / k, Pfeile, PGUP/PGDN, gg / G | bewegen |
+| l / → | Ordner aufklappen (offen: hinein), Datei öffnen |
+| ENTER | Ordner auf-/zuklappen, Datei öffnen (die Tasten gehen zum Text) |
+| o | Datei öffnen, die Tasten bleiben im Baum |
+| h / ← | Ordner zuklappen, sonst zum Ordner darüber |
+| n | neue Datei im gewählten Ordner (wie `Leertaste n n`) |
+| y | Pfad (relativ zum Projekt) in die Zwischenablage |
+| `-` / C | Wurzel einen Ordner höher / gewählten Ordner zur Wurzel machen |
+| r | Ordner neu lesen (nach Änderungen außerhalb des Editors) |
+| ESC / TAB | Tasten zum Text, der Baum bleibt sichtbar (`Strg+N` blendet ihn aus) |
+| q / Strg+N | ausblenden |
+
+Mit der Maus: Klick auf einen Ordner klappt ihn auf oder zu, Klick auf eine Datei öffnet sie, das Rad rollt den Baum.
+Die Datei des aktiven Tabs ist links farbig markiert, Dateien in anderen Tabs sind heller.
 
 ## Dateien anlegen (Leertaste n)
 
@@ -760,6 +785,7 @@ abgelehnt, TLS-Fehler bei einem Firmen-Proxy mit eigenem Zertifikat).
 
 | Taste | Befehl |
 |---|---|
+| Strg+N | Dateibaum links ein-/ausblenden (siehe „Dateibaum“) |
 | Strg+P | Dateimanager mit Suchfeld: links Dateinamen (Teilfolge), rechts Treffer im Inhalt; Platzhalter siehe unten |
 | `:` | Terminal (`open`, `w`, `q`, `workdir`, `run npm test`, `help`, Zeilennummer …) |
 | gd / F12, Strg+O | Definition, zurück; in Ausgaben (Terminal, Logs) springt `gd` auf einer Stacktrace-Zeile (`at demo.Kasse.summe(Kasse.java:21)`, `at fn (/pfad/x.ts:12:5)`) oder `Datei:Zeile` (Maven `Kasse.java:[21,13]`, tsc `app.ts(3,7)`) in die Datei des Projekts; Zeilen aus JDK und Bibliotheken meldet es als „nicht im Projekt“ |
