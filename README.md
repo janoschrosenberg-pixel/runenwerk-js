@@ -372,6 +372,7 @@ In `config.txt`: `db.driver = ojdbc11.jar` und beliebig viele Konten
 | K (oder k über der ersten Zeile) | Kopfzeile; ENTER öffnet das Menü der Spalte: enthält, ist gleich, größer/kleiner, beginnt mit, leer/nicht leer, sortieren, Filter entfernen (`f` direkt, `F` alle Filter weg) |
 | Strg+Leertaste, `.` | SQL-Vervollständigung aus den Metadaten des Kontos (Tabellen, Views, Spalten, nach `alias.` die Spalten der Tabelle); Leertaste s m lädt sie neu |
 | Leertaste s c / s r / s x | Commit / Rollback / Abbrechen (`db.autocommit = off` ist die Vorgabe) |
+| Leertaste s b | **Beziehungen der Tabellen** als Grafik (siehe unten) |
 
 Statements enden mit `;`, einer Zeile mit nur `/` oder einer Leerzeile; PL/SQL-Blöcke (`BEGIN`, `DECLARE`,
 `CREATE PROCEDURE` …) enden mit `/`. `DBMS_OUTPUT` erscheint im Terminal. Passwörter stehen im Klartext in `config.txt`.
@@ -621,6 +622,31 @@ Directory das Konto), bis `Leertaste e c` neu anmeldet.
 
 Gesendete Mails landen in „Gesendete Elemente“. Anhänge zeigt der Client nur an (`[Anhang]`), öffnen geht im Outlook.
 `mail.proxy` setzt einen Proxy, falls der Server nur über einen erreichbar ist.
+
+### Beziehungen der Tabellen (Leertaste s b)
+
+`Leertaste s b` in einer SQL-Datei liest die Fremdschlüssel des Kontos (Oracle: eine Abfrage im Datenwörterbuch,
+andere Datenbanken über JDBC je Tabelle) und lässt eine Tabelle wählen; die unter dem Cursor ist vorgewählt, Tabellen
+mit Beziehungen zeigen ihre Anzahl. Die Ansicht in einem eigenen Tab:
+
+- **Mitte**: die gewählte Tabelle mit allen Spalten, Typ und `NOT NULL`; `PK` Primärschlüssel, `FK` Fremdschlüssel,
+  `PF` beides.
+- **Links**: die Tabellen, auf die sie verweist; **rechts**: die Tabellen, die auf sie verweisen. Bei den Nachbarn
+  stehen die Schlüsselspalten (`a` zeigt alle Spalten).
+- **Linien** verbinden die Fremdschlüsselspalte mit der Zielspalte, der **Pfeil** zeigt zur Tabelle, auf die verwiesen
+  wird; mehrere Fremdschlüssel auf dieselbe Tabelle haben je eine Linie, ein Verweis auf sich selbst ist eine Schleife.
+
+| Taste | |
+|---|---|
+| h / l | links / rechts (Mitte dazwischen) |
+| j / k | Tabelle auf der Seite wählen (in der Mitte: Spalten blättern); die Statuszeile nennt die Fremdschlüssel |
+| ENTER | gewählte Tabelle in die Mitte |
+| BACKSPACE, Strg+O | zurück zur vorigen Mitte |
+| t, / | andere Tabelle wählen |
+| a | bei den Nachbarn alle Spalten / nur Schlüssel |
+| y | `JOIN … ON …` zur gewählten Tabelle in die Zwischenablage |
+| r | Fremdschlüssel und Spalten neu laden |
+| q, ESC | schließen |
 
 ## Personen und Templates (Leertaste p)
 

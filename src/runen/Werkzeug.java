@@ -1665,6 +1665,15 @@ final class Werkzeug {
         return Character.isLetterOrDigit(c) || c == '_' || c == '$' || c == '#';
     }
 
+    /** Tabellen mit Spalten des Kontos (fuer die Beziehungsansicht), null wenn noch nicht geladen */
+    Map<String, List<String>> metadaten(String k) {
+        return meta.get(k);
+    }
+
+    void metadatenLaden(String k, Runnable danach) {
+        metaLaden(k, danach);
+    }
+
     private void metaLaden(String k, Runnable danach) {
         if (!metaLaedt.add(k)) return;
         ed.meldung = "[" + k + "] Metadaten werden geladen ...";

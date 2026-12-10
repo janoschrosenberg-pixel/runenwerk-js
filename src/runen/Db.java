@@ -242,6 +242,117 @@ final class Db {
         });
     }
 
+    /** Fremdschluessel: Name, Tabelle mit den Spalten, Zieltabelle mit den Spalten (in derselben Reihenfolge) */
+    record Fk(String name, String von, List<String> vonSpalten, String nach, List<String> nachSpalten) {}
+
+    /** Spalte mit Typ, Primaerschluessel und ob sie leer sein darf */
+    record Spalte(String name, String typ, boolean pk, boolean nullbar) {}
+
+    private static String schema(Connection c, Konto k) {
+        String schema = null;
+        try {
+            schema = c.getSchema();
+        } catch (SQLException | AbstractMethodError e) {
+            // aeltere Treiber
+        }
+        if (schema == null && oracle(c)) schema = k.benutzer().toUpperCase(Locale.ROOT);
+        return schema;
+    }
+
+    /** alle Fremdschluessel des Schemas (Oracle: aus dem Datenwoerterbuch in einer Abfrage, sonst je Tabelle ueber JDBC) */
+    void beziehungen(String konto, Consumer<List<Fk>> fertig, Consumer<String> fehler) {
+        Konto k = konten.get(konto);
+        if (k == null) {
+            fehler.accept("Konto " + konto + " gibt es nicht");
+            return;
+        }
+        faden.submit(() -> {
+            try {
+                Connection c = verbindung(k);
+                String schema = schema(c, k);
+                Map<String, Fk> fks = new java.util.LinkedHashMap<>();
+                if (oracle(c)) {
+                    String sql = "SELECT a.constraint_name, a.table_name, ac.column_name, r.table_name, rc.column_name FROM all_constraints a"
+                            + " JOIN all_cons_columns ac ON ac.owner = a.owner AND ac.constraint_name = a.constraint_name"
+                            + " JOIN all_constraints r ON r.owner = a.r_owner AND r.constraint_name = a.r_constraint_name"
+                            + " JOIN all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = ac.position"
+                            + " WHERE a.constraint_type = 'R' AND a.owner = ? ORDER BY a.table_name, a.constraint_name, ac.position";
+                    try (java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+                        ps.setString(1, schema);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            while (rs.next()) dazu(fks, rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5));
+                        }
+                    }
+                } else {
+                    java.sql.DatabaseMetaData md = c.getMetaData();
+                    List<String> tabellen = new ArrayList<>();
+                    try (ResultSet rs = md.getTables(null, schema, "%", new String[] {"TABLE"})) {
+                        while (rs.next()) tabellen.add(rs.getString("TABLE_NAME"));
+                    }
+                    for (String t : tabellen) {
+                        try (ResultSet rs = md.getImportedKeys(null, schema, t)) {
+                            while (rs.next()) {
+                                String name = rs.getString("FK_NAME");
+                                if (name == null) name = t + "->" + rs.getString("PKTABLE_NAME");
+                                dazu(fks, name, rs.getString("FKTABLE_NAME"), rs.getString("FKCOLUMN_NAME"), rs.getString("PKTABLE_NAME"), rs.getString("PKCOLUMN_NAME"));
+                            }
+                        }
+                    }
+                }
+                fertig.accept(new ArrayList<>(fks.values()));
+            } catch (Exception e) {
+                fehler.accept(e instanceof SQLException ? e.getMessage().strip() : e.toString());
+            }
+        });
+    }
+
+    private static void dazu(Map<String, Fk> fks, String name, String von, String vonSpalte, String nach, String nachSpalte) {
+        String schl = von + "\t" + name;
+        Fk f = fks.get(schl);
+        if (f == null) {
+            f = new Fk(name, von, new ArrayList<>(), nach, new ArrayList<>());
+            fks.put(schl, f);
+        }
+        f.vonSpalten().add(vonSpalte);
+        f.nachSpalten().add(nachSpalte);
+    }
+
+    /** Spalten einer Tabelle mit Typ (z. B. VARCHAR2(40)), Primaerschluessel und NULL erlaubt */
+    void spalten(String konto, String tabelle, Consumer<List<Spalte>> fertig, Consumer<String> fehler) {
+        Konto k = konten.get(konto);
+        if (k == null) {
+            fehler.accept("Konto " + konto + " gibt es nicht");
+            return;
+        }
+        faden.submit(() -> {
+            try {
+                Connection c = verbindung(k);
+                String schema = schema(c, k);
+                java.sql.DatabaseMetaData md = c.getMetaData();
+                java.util.Set<String> pk = new java.util.HashSet<>();
+                try (ResultSet rs = md.getPrimaryKeys(null, schema, tabelle)) {
+                    while (rs.next()) pk.add(rs.getString("COLUMN_NAME"));
+                }
+                List<Spalte> l = new ArrayList<>();
+                try (ResultSet rs = md.getColumns(null, schema, tabelle, "%")) {
+                    while (rs.next()) {
+                        String typ = rs.getString("TYPE_NAME");
+                        int groesse = rs.getInt("COLUMN_SIZE");
+                        boolean mitGroesse = typ != null && typ.matches("(?i).*(CHAR|BINARY|RAW).*") && groesse > 0;
+                        int nk = rs.getInt("DECIMAL_DIGITS");
+                        boolean zahl = typ != null && typ.matches("(?i)(NUMBER|NUMERIC|DECIMAL)") && groesse > 0 && groesse < 1000;
+                        String t = typ == null ? "" : mitGroesse ? typ + "(" + groesse + ")" : zahl ? typ + "(" + groesse + (nk > 0 ? "," + nk : "") + ")" : typ;
+                        String n = rs.getString("COLUMN_NAME");
+                        l.add(new Spalte(n, t, pk.contains(n), rs.getInt("NULLABLE") != java.sql.DatabaseMetaData.columnNoNulls));
+                    }
+                }
+                fertig.accept(l);
+            } catch (Exception e) {
+                fehler.accept(e instanceof SQLException ? e.getMessage().strip() : e.toString());
+            }
+        });
+    }
+
     void abbrechen() {
         Statement s = laufend;
         if (s == null) return;

@@ -118,6 +118,8 @@ final class Doc {
     Terminal term;
     /** Mattermost-Kanal (Chat-Tab, sonst null) */
     Mattermost.Chat chat;
+    /** Beziehungsansicht der SQL-Tabellen (sonst null) */
+    Beziehungen.Ansicht er;
     /** Mail-Puffer (Posteingang, Mail, Entwurf; sonst null) */
     Mail.Puffer mail;
     /** Jira-Puffer: "meine", "sprint" oder "ticket:KEY" (sonst null) */

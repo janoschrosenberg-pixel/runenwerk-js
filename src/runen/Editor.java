@@ -135,6 +135,8 @@ final class Editor {
     final Vorlagen vorlagen;
     /** Formular-Fenster (z. B. Personen) */
     final Formular formular;
+    /** Beziehungen der SQL-Tabellen als Grafik */
+    final Beziehungen beziehungen;
     Runnable neuMalen = () -> {}, beenden = () -> {}, vollbild = () -> {};
 
     // Einstellungen (config.txt neben der Jar)
@@ -226,6 +228,7 @@ final class Editor {
         personen = new Personen(this);
         vorlagen = new Vorlagen(this);
         formular = new Formular(this);
+        beziehungen = new Beziehungen(this);
         oa = new OpenApi(this);
         unterschied = new Unterschied(this);
         scm = new Scm(this);
@@ -255,6 +258,7 @@ final class Editor {
         personen.befehle(cmds);
         vorlagen.befehle(cmds);
         formular.befehle(cmds);
+        beziehungen.befehle(cmds);
         oa.befehle(cmds);
         unterschied.befehle(cmds);
         scm.befehle(cmds);
@@ -725,6 +729,9 @@ final class Editor {
         } else if (modus.equals("nurlesen")) {
             modus = "normal";
         }
+        // Beziehungsansicht: eigener Mode mit ihren Tasten
+        if (d.er != null && (modus.equals("normal") || modus.equals("nurlesen") || modus.equals("insert"))) modus = "er";
+        else if (d.er == null && modus.equals("er")) modus = "normal";
         if (modus.equals("normal") || modus.equals("nurlesen")) {
             // im Normal-Mode steht der Cursor auf einem Zeichen, nicht hinter der Zeile
             int z = d.zeileVon(d.cursor);
@@ -2911,6 +2918,8 @@ final class Editor {
             prAnsicht.malen(oben - 4, scr.h - unten() - 2);
         } else if (oa.sichtbar()) {
             oa.malen(oben - 4, scr.h - unten() - 2);
+        } else if (d.er != null) {
+            beziehungen.malen(d.er, oben - 4, scr.h - unten() - 2);
         } else {
             grund(oben - 4, n * lh + 4);
             // PROG-Layout: Tastenbelegung blass im Hintergrund
@@ -3048,7 +3057,7 @@ final class Editor {
                 }
             }
         }
-        if (HUD && !wz.merge.sichtbar() && !prAnsicht.sichtbar() && !oa.sichtbar()) {
+        if (HUD && !wz.merge.sichtbar() && !prAnsicht.sichtbar() && !oa.sichtbar() && d.er == null) {
             ecken(1, oben - 3, W - 2, (term ? n + 1 : n) * lh + 5, E_TEXT);
             // Bildlauf-Anzeige rechts: Spur mit Strichen, Block fuer den sichtbaren Teil, Prozent darueber
             int sx = W - cw / 2 - 3, sh = n * lh - 2 * lh, sy0 = oben + lh + lh / 2, gesamt = Math.max(1, d.zeilen());
@@ -3097,7 +3106,7 @@ final class Editor {
             return;
         }
         // Ansichten mit eigenen Tasten: statt Pfad und Position alle Tasten mit ihrer Funktion
-        String[][] tasten = prAnsicht.sichtbar() ? prAnsicht.tastenJetzt() : modus.equals("pullrequests") ? Scm.TASTEN : wz.dbg.tastenJetzt();
+        String[][] tasten = prAnsicht.sichtbar() ? prAnsicht.tastenJetzt() : modus.equals("pullrequests") ? Scm.TASTEN : d.er != null && modus.equals("er") ? Beziehungen.TASTEN : wz.dbg.tastenJetzt();
         if (tasten != null) {
             tastenMalen(tasten, mw + cw, sy, my);
             return;
@@ -3273,6 +3282,7 @@ final class Editor {
             case "picker" -> "AUSWAHL";
             case "emoji" -> "EMOJI";
             case "formular" -> "FORMULAR";
+            case "er" -> "BEZIEHUNGEN";
             default -> modus;
         };
     }
