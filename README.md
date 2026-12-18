@@ -504,6 +504,7 @@ Normalmodus sehen will: `statuszeile.kategorien = on` in `config.txt`.
 | `a` Anwendung | `a` starten, `d` mit Debugger, `p` Profil, `b` bauen und starten, `x` stoppen, `g` OpenAPI generieren |
 | `d` Debug | `d` starten, `a` anhängen, `b`/`B` Haltepunkt/alle weg, `c` weiter, `n`/`i`/`o` Schritte, `x` stoppen, `p` Panel, `s` Debug-Tasten |
 | `o` Öffnen | `t` Terminal, `y` OpenAPI-Ansicht, `b` Dateibaum |
+| `v` Versionen | `s` Inhalt unter einem Alias speichern, `v` Aliase auflisten und einsetzen, `d` löschen (siehe „Versionen einer Datei“) |
 | `n` Neu | `n` Datei hier, `o` Datei in Ordner, `j` Java-Typ, `r` React-Komponente, `u` Komponente aus JSX (siehe „Dateien anlegen“) |
 | `j` Jira | `m` meine Tickets, `s` Sprint-Board, `o` Ticket öffnen, `r` neu laden, `b` im Browser, `t` Tagebuch heute, `T` Tagebuch: Tag wählen (siehe „Jira“) |
 | `p` Personen | `a` SCM-Benutzer zuordnen, `e` Person bearbeiten, `o` personen.tsv, `t` Template einfügen, `T` Template bearbeiten (siehe „Personen und Templates“) |
@@ -538,6 +539,21 @@ halbe Fensterbreite).
 
 Mit der Maus: Klick auf einen Ordner klappt ihn auf oder zu, Klick auf eine Datei öffnet sie, das Rad rollt den Baum.
 Die Datei des aktiven Tabs ist links farbig markiert, Dateien in anderen Tabs sind heller.
+
+## Versionen einer Datei (Leertaste v)
+
+Stände einer Datei unter einem Alias ablegen, unabhängig von Git und außerhalb des Projektordners:
+
+| Taste | |
+|---|---|
+| Leertaste v s | **speichern**: Alias eintippen, ENTER legt den Inhalt im Editor ab (auch ungespeicherte Änderungen). Gibt es den Alias schon, fragt der Editor vor dem Überschreiben (Groß/Klein zählt nicht) |
+| Leertaste v v | **einsetzen**: alle Aliase der Datei mit Datum, neueste zuerst, tippen filtert; ENTER tauscht den Inhalt im Editor aus. `u` macht es rückgängig, auf die Platte kommt er erst mit `Strg+S` |
+| Leertaste v d | **löschen**, mit Rückfrage |
+
+Jede Datei hat ihre eigenen Aliase, zugeordnet über den vollen Pfad: Nach Umbenennen oder Verschieben erscheinen die
+alten nicht mehr in der Liste, liegen aber noch in der Ablage. Die Ablage ist `~/.runenjs/versionen`, ein anderer Ordner
+geht mit `versionen.ordner = /pfad` in `config.txt`. Eine `.gitignore` darin hält sie auch dann aus Git heraus, wenn der
+Ordner in einem Repo liegt.
 
 ## Dateien anlegen (Leertaste n)
 

@@ -199,6 +199,9 @@ mattermost.live = on
 # jira.journal =
 jira.journal.interval = 60
 
+# Versionen einer Datei unter einem Alias (Leertaste v): Ablage, Vorgabe ~/.runenjs/versionen (ausserhalb des Projekts)
+# versionen.ordner =
+
 # Update: beim Start nach einer neuen Version suchen (GitHub-Releases) und nachfragen; :updateCheck sucht von Hand.
 # update.restart = off: nach dem Update nicht selbst neu starten
 update.check = on

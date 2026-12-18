@@ -139,6 +139,8 @@ final class Editor {
     final Beziehungen beziehungen;
     /** Dateibaum links (Strg+N) */
     final Dateibaum baum;
+    /** Versionen von Dateien unter einem Alias, ausserhalb des Projekts (Leertaste v) */
+    final Versionen versionen;
     Runnable neuMalen = () -> {}, beenden = () -> {}, vollbild = () -> {};
 
     // Einstellungen (config.txt neben der Jar)
@@ -232,6 +234,7 @@ final class Editor {
         formular = new Formular(this);
         beziehungen = new Beziehungen(this);
         baum = new Dateibaum(this);
+        versionen = new Versionen(this);
         oa = new OpenApi(this);
         unterschied = new Unterschied(this);
         scm = new Scm(this);
@@ -263,6 +266,7 @@ final class Editor {
         formular.befehle(cmds);
         beziehungen.befehle(cmds);
         baum.befehle(cmds);
+        versionen.befehle(cmds);
         oa.befehle(cmds);
         unterschied.befehle(cmds);
         scm.befehle(cmds);
