@@ -506,7 +506,7 @@ Normalmodus sehen will: `statuszeile.kategorien = on` in `config.txt`.
 | `o` Öffnen | `t` Terminal, `y` OpenAPI-Ansicht, `b` Dateibaum |
 | `v` Versionen | `s` Inhalt unter einem Alias speichern, `v` Aliase auflisten und einsetzen, `d` löschen (siehe „Versionen einer Datei“) |
 | `n` Neu | `n` Datei hier, `o` Datei in Ordner, `j` Java-Typ, `r` React-Komponente, `u` Komponente aus JSX (siehe „Dateien anlegen“) |
-| `j` Jira | `m` meine Tickets, `s` Sprint-Board, `o` Ticket öffnen, `r` neu laden, `b` im Browser, `t` Tagebuch heute, `T` Tagebuch: Tag wählen (siehe „Jira“) |
+| `j` Jira | `m` meine Tickets, `s` Sprint-Board, `o` Ticket öffnen, `r` neu laden, `b` im Browser, `t` Tagebuch heute, `T` Tagebuch: Tag wählen, `u` Monatsübersicht, `U` Monat wählen (siehe „Jira“) |
 | `p` Personen | `a` SCM-Benutzer zuordnen, `e` Person bearbeiten, `o` personen.tsv, `t` Template einfügen, `T` Template bearbeiten (siehe „Personen und Templates“) |
 | `e` E-Mail | `e` Posteingang, `n` neue Mail, `a` antworten, `A` allen antworten, `w` weiterleiten, `d` löschen, `s` senden, `r` neu laden, `c` neu anmelden, `i` Verbindung (siehe „E-Mail“) |
 | `m` Mattermost | `m` Kanal öffnen, `d` private Nachricht, `u` nächster ungelesener, `s` senden, `+` reagieren, `e` Emoji einfügen, `r` neu laden, `p` Personenliste neu, `c` neu anmelden, `i` Verbindung (siehe „Mattermost“) |
@@ -747,6 +747,8 @@ jira.project = PROJ
 | Leertaste j b | Ticket unter dem Cursor (oder des Puffers) im Browser |
 | Leertaste j t | **Tagebuch**: jetzt erfassen und die Datei von heute öffnen |
 | Leertaste j T | Tagebuch: einen früheren Tag wählen (neueste zuerst) |
+| Leertaste j u | **Monatsübersicht**: an welchen Tickets an welchem Arbeitstag gearbeitet wurde |
+| Leertaste j U | Monatsübersicht: einen anderen Monat wählen |
 
 **Tagebuch**: Solange der Editor läuft, schreibt er beim Start und dann jede Stunde (`jira.journal.interval` Minuten)
 die mir zugewiesenen Tickets mit Status-Kategorie „In Arbeit“ in eine Datei je Tag: `jira-tage/JJJJ-MM-TT.txt` neben
@@ -759,6 +761,16 @@ die mir zugewiesenen Tickets mit Status-Kategorie „In Arbeit“ in eine Datei 
 
 DEMO-7  In Arbeit  seit 09:00 bis 13:00  Login reparieren
 OPS-2   Review     seit 09:00            Server neu starten
+```
+
+**Monatsübersicht**: Aus den Tagesdateien entsteht je Monat eine Datei `JJJJ-MM.txt` im selben Ordner, mit einer Zeile je
+Arbeitstag. Bei jeder Erfassung wird der laufende Monat neu geschrieben, ältere Monate ohne Übersicht werden ergänzt.
+Tickets von Samstag und Sonntag stehen beim nächsten Montag, am Monatsende also gegebenenfalls im nächsten Monat. Tage
+ohne Tickets fehlen. Beim Öffnen wird die Übersicht frisch erzeugt: Korrekturen gehören deshalb in die Tagesdatei.
+
+```
+1.12.2026: DEMO-1, DEMO-2
+2.12.2026: DEMO-5
 ```
 
 Die Jira-Puffer sind schreibgeschützt; **ENTER auf einem Schlüssel** (`PROJ-12`, im Board auf jeder Zeile einer

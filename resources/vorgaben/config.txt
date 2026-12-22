@@ -196,6 +196,7 @@ mattermost.live = on
 # jira.acceptance =
 # Tagebuch: stuendlich (journal.interval Minuten) die mir zugewiesenen Tickets mit Status-Kategorie "In Arbeit" in
 # eine Datei je Tag (jira-tage/JJJJ-MM-TT.txt neben config.txt; jira.journal = Ordner oder off)
+# und daraus eine Uebersicht je Monat (JJJJ-MM.txt; Samstag und Sonntag stehen beim naechsten Montag)
 # jira.journal =
 jira.journal.interval = 60
 

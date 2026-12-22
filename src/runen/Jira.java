@@ -12,14 +12,18 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.swing.SwingUtilities;
@@ -708,7 +712,8 @@ final class Jira {
      * aktualisiert, nicht mehr bearbeitete mit "bis" (sie bleiben fuer den Tag stehen). Meldung oder Fehlertext.
      */
     synchronized String erfassen() {
-        Path datei = tagesDatei(LocalDate.now());
+        LocalDate tag = LocalDate.now();
+        Path datei = tagesDatei(tag);
         if (datei == null) return "Jira-Tagebuch ist aus (jira.journal = off)";
         String jql = ed.kf.get("jira.journal.jql", "assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC");
         Antwort a = suche(jql, "summary,status");
@@ -737,7 +742,7 @@ final class Jira {
             bk = Math.max(bk, e.key().length());
             bs = Math.max(bs, e.status().length());
         }
-        StringBuilder b = new StringBuilder("# " + LocalDate.now() + " - meine Tickets in Bearbeitung (zuletzt erfasst " + uhr + ")\n\n");
+        StringBuilder b = new StringBuilder("# " + tag + " - meine Tickets in Bearbeitung (zuletzt erfasst " + uhr + ")\n\n");
         for (Eintrag e : neu.values()) {
             String zeit = "seit " + e.seit() + (e.bis() != null ? " bis " + e.bis() : "");
             b.append(e.key()).append(" ".repeat(bk - e.key().length() + 2)).append(e.status()).append(" ".repeat(bs - e.status().length() + 2)).append(zeit)
@@ -745,13 +750,90 @@ final class Jira {
         }
         if (neu.isEmpty()) b.append("(nichts in Bearbeitung)\n");
         try {
-            Files.createDirectories(datei.getParent());
-            Files.writeString(datei, b.toString(), StandardCharsets.UTF_8);
+            synchronized (ablage) {
+                Files.createDirectories(datei.getParent());
+                Files.writeString(datei, b.toString(), StandardCharsets.UTF_8);
+            }
+            monateAktualisieren(tag);
         } catch (IOException e) {
             return "Fehler: " + datei + ": " + e.getMessage();
         }
         long offen = neu.values().stream().filter(e -> e.bis() == null).count();
         return "Jira-Tagebuch " + datei.getFileName() + ": " + offen + " in Bearbeitung" + (neu.size() > offen ? ", " + (neu.size() - offen) + " heute erledigt oder abgegeben" : "");
+    }
+
+    // ---------------------------------------------------------------- Monatsuebersicht
+    /** Tages- und Monatsdateien nicht gleichzeitig lesen und schreiben (Erfassung laeuft im Hintergrund) */
+    private final Object ablage = new Object();
+    private static final DateTimeFormatter TAG = DateTimeFormatter.ofPattern("d.M.yyyy");
+
+    /** Tag, unter dem ein Tag in der Monatsuebersicht steht: Samstag und Sonntag zaehlen zum naechsten Montag */
+    static LocalDate arbeitstag(LocalDate t) {
+        return switch (t.getDayOfWeek()) {
+            case SATURDAY -> t.plusDays(2);
+            case SUNDAY -> t.plusDays(1);
+            default -> t;
+        };
+    }
+
+    /** alle Tagesdateien nach Monat und Arbeitstag: Ticket-Schluessel, je Tag einmal (Tage ohne Tickets fehlen) */
+    private TreeMap<YearMonth, TreeMap<LocalDate, Set<String>>> monate() throws IOException {
+        TreeMap<YearMonth, TreeMap<LocalDate, Set<String>>> r = new TreeMap<>();
+        Path o = tagebuchOrdner();
+        if (o == null || !Files.isDirectory(o)) return r;
+        List<Path> dateien;
+        try (var l = Files.list(o)) {
+            dateien = l.filter(x -> x.getFileName().toString().matches("\\d{4}-\\d\\d-\\d\\d\\.txt")).sorted().toList();
+        }
+        for (Path p : dateien) {
+            LocalDate t;
+            try {
+                t = arbeitstag(LocalDate.parse(p.getFileName().toString().substring(0, 10)));
+            } catch (java.time.DateTimeException e) {
+                continue;
+            }
+            for (Eintrag e : lesen(Files.readString(p, StandardCharsets.UTF_8)))
+                r.computeIfAbsent(YearMonth.from(t), k -> new TreeMap<>()).computeIfAbsent(t, k -> new LinkedHashSet<>()).add(e.key());
+        }
+        return r;
+    }
+
+    Path monatsDatei(YearMonth m) {
+        return tagebuchOrdner().resolve(m + ".txt");
+    }
+
+    private void monatSchreiben(YearMonth m, Map<LocalDate, Set<String>> tage) throws IOException {
+        StringBuilder b = new StringBuilder("# " + m + " - meine Tickets je Arbeitstag (aus den Tagesdateien erzeugt; Samstag und Sonntag stehen beim naechsten Montag)\n\n");
+        if (tage == null) b.append("(noch keine Tickets)\n");
+        else for (Map.Entry<LocalDate, Set<String>> t : tage.entrySet()) b.append(TAG.format(t.getKey())).append(": ").append(String.join(", ", t.getValue())).append('\n');
+        Path p = monatsDatei(m);
+        Files.createDirectories(p.getParent());
+        if (!Files.exists(p) || !Files.readString(p, StandardCharsets.UTF_8).contentEquals(b)) Files.writeString(p, b, StandardCharsets.UTF_8);
+    }
+
+    /** nach dem Erfassen von tag: sein Monat (am Wochenende auch der des Montags) und Monate, die noch keine Datei haben */
+    void monateAktualisieren(LocalDate tag) throws IOException {
+        synchronized (ablage) {
+            var alle = monate();
+            Set<YearMonth> m = new java.util.TreeSet<>(List.of(YearMonth.from(tag)));
+            m.add(YearMonth.from(arbeitstag(tag)));
+            for (YearMonth x : alle.keySet()) if (!Files.exists(monatsDatei(x))) m.add(x);
+            for (YearMonth x : m) monatSchreiben(x, alle.get(x));
+        }
+    }
+
+    /** Monatsuebersicht aus den Tagesdateien neu schreiben und oeffnen */
+    private void monatOeffnen(YearMonth m) {
+        try {
+            synchronized (ablage) {
+                var tage = monate().get(m);
+                // ohne Tagesdateien (z. B. geloescht) bleibt eine vorhandene Uebersicht, wie sie ist
+                if (tage != null || !Files.exists(monatsDatei(m))) monatSchreiben(m, tage);
+            }
+            tagOeffnen(monatsDatei(m));
+        } catch (IOException | RuntimeException e) {
+            ed.fehler("Monatsuebersicht " + m + ": " + e);
+        }
     }
 
     /** Tagesdatei oeffnen (schreibgeschuetzt geht nicht: es ist eine normale Datei; neu laden, falls offen und unveraendert) */
@@ -815,6 +897,33 @@ final class Jira {
                 return;
             }
             ed.wz.auswahl("Jira-Tagebuch: Tag waehlen (" + tage.size() + ")", tage, null, t -> tagOeffnen(o.resolve(t + ".txt")));
+        });
+        /** @binding Jira-Tagebuch: Uebersicht des Monats oeffnen (je Arbeitstag die Tickets, Wochenende beim naechsten Montag) */
+        c.put("jiraJournalMonth", a -> {
+            if (tagebuchOrdner() == null) ed.fehler("Jira-Tagebuch ist aus (jira.journal = off in config.txt)");
+            else monatOeffnen(YearMonth.now());
+        });
+        /** @binding Jira-Tagebuch: einen Monat waehlen (neueste zuerst) und seine Uebersicht oeffnen */
+        c.put("jiraJournalMonths", a -> {
+            Path o = tagebuchOrdner();
+            if (o == null) {
+                ed.fehler("Jira-Tagebuch ist aus (jira.journal = off in config.txt)");
+                return;
+            }
+            Set<String> da = new java.util.TreeSet<>(java.util.Comparator.reverseOrder());
+            da.add(YearMonth.now().toString());
+            try {
+                synchronized (ablage) {
+                    for (YearMonth m : monate().keySet()) da.add(m.toString());
+                }
+                if (Files.isDirectory(o)) try (var l = Files.list(o)) {
+                    l.map(x -> x.getFileName().toString()).filter(n -> n.matches("\\d{4}-(0[1-9]|1[0-2])\\.txt")).forEach(n -> da.add(n.substring(0, 7)));
+                }
+            } catch (IOException | RuntimeException e) {
+                ed.fehler("nicht gelesen: " + o + ": " + e);
+                return;
+            }
+            ed.wz.auswahl("Jira-Tagebuch: Monat waehlen (" + da.size() + ")", new ArrayList<>(da), null, m -> monatOeffnen(YearMonth.parse(m)));
         });
         /** @binding Jira: mir zugewiesene, offene Tickets (nach Status gruppiert; ENTER oeffnet) */
         c.put("jiraMine", a -> meine(false));
